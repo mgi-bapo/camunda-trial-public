@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cancel Appointment - Camunda Task</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Custom tweaks for readonly inputs to look like static text but remain accessible */
+        .readonly-field {
+            background-color: #f9fafb; /* gray-50 */
+            color: #4b5563; /* gray-600 */
+            border-color: #e5e7eb; /* gray-200 */
+            cursor: not-allowed;
+        }
+        
+        /* Smooth fade in */
+        body {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen py-10 px-4 font-sans text-slate-800">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+        
+        <!-- Header -->
+        <div class="bg-blue-600 px-8 py-6 text-white flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">Cancel Appointment</h1>
+                <p class="text-blue-100 text-sm mt-1">Please review details and provide a reason for cancellation.</p>
+            </div>
+            <div class="text-4xl opacity-20">
+                <i class="fa-regular fa-calendar-xmark"></i>
+            </div>
+        </div>
+
+        <!-- Form Container -->
+        <form id="cancelForm" class="p-8 space-y-8" onsubmit="handleSubmit(event)">
+            
+            <!-- Hidden Fields for IDs to ensure they are passed back -->
+            <input type="hidden" id="appointmentId">
+            <input type="hidden" id="practiceId">
+            <input type="hidden" id="patientProfileId">
+
+            <!-- Section 1: Appointment Details (Read Only) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2 border-b border-gray-200 pb-2 mb-2">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-blue-500"></i> Appointment Details
+                    </h2>
+                </div>
+
+                <!-- Status -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Status</label>
+                    <input type="text" id="appointmentStatus" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+
+                <!-- Type -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Type</label>
+                    <input type="text" id="appointmentType" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+
+                <!-- Provider Role -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Provider Role</label>
+                    <input type="text" id="providerRole" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+
+                <!-- Booking Source -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Booking Source</label>
+                    <input type="text" id="bookingSource" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+
+                <!-- Time Slot Group -->
+                <div class="md:col-span-2 bg-slate-50 p-4 rounded-lg border border-slate-200">
+                    <h3 class="text-sm font-semibold text-gray-600 mb-3">Time Slot</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Start Date/Time</label>
+                            <input type="text" id="startDateTime" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
+                        </div>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Duration (minutes)</label>
+                            <input type="text" id="duration" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Reschedule Context (Read Only - Conditional) -->
+            <div id="rescheduleSection" class="hidden">
+                <div class="border-b border-gray-200 pb-2 mb-4 mt-2">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-rotate-left text-orange-500"></i> Previous Reschedule Info
+                    </h2>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-orange-50 p-4 rounded-md border border-orange-100">
+                    <div>
+                        <label class="block text-xs font-semibold text-orange-700 uppercase tracking-wide mb-1">Requested By</label>
+                        <input type="text" id="rescheduleSide" class="w-full px-4 py-2 border border-orange-200 bg-white rounded-md text-gray-600" readonly>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-semibold text-orange-700 uppercase tracking-wide mb-1">Reason</label>
+                        <textarea id="rescheduleReason" rows="2" class="w-full px-4 py-2 border border-orange-200 bg-white rounded-md text-gray-600 resize-none" readonly></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 3: Patient Tone & Notes (Editable) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2 border-b border-gray-200 pb-2 mb-2 mt-2">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-user-pen text-green-600"></i> Patient Context
+                    </h2>
+                    <p class="text-xs text-gray-500">Update the patient's tone or conversation notes if they have changed during this interaction.</p>
+                </div>
+
+                <!-- Patient Tone (Editable) -->
+                <div>
+                    <label for="patientTone" class="block text-sm font-semibold text-gray-700 mb-1">Patient Tone <span class="text-green-600">*</span></label>
+                    <select id="patientTone" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-white">
+                        <option value="" disabled selected>Select Tone...</option>
+                        <!-- Options based on Domain Model Enum -->
+                        <option value="Open">Open</option>
+                        <option value="Happy">Happy</option>
+                        <option value="Conservative">Conservative</option>
+                        <option value="Bored">Bored</option>
+                    </select>
+                </div>
+
+                <!-- Conversation Notes (Editable) -->
+                <div class="md:col-span-2">
+                    <label for="conversationNotes" class="block text-sm font-semibold text-gray-700 mb-1">Conversation Notes</label>
+                    <textarea id="conversationNotes" rows="3" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition placeholder-gray-400" placeholder="Add details about the conversation..."></textarea>
+                    <p class="text-xs text-gray-400 mt-1 text-right">Max 1000 characters</p>
+                </div>
+            </div>
+
+            <!-- Section 4: Cancellation Input (New) -->
+            <div class="bg-red-50 p-6 rounded-lg border border-red-100">
+                <h2 class="text-lg font-semibold text-red-800 flex items-center gap-2 mb-4">
+                    <i class="fa-solid fa-triangle-exclamation"></i> Cancellation Required
+                </h2>
+                
+                <div>
+                    <label for="cancellationReason" class="block text-sm font-semibold text-red-900 mb-1">Reason for Cancellation <span class="text-red-600">*</span></label>
+                    <textarea id="cancellationReason" required rows="3" class="w-full px-4 py-2 border border-red-200 rounded-md focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition bg-white placeholder-red-200" placeholder="e.g. Patient is feeling unwell..."></textarea>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center justify-end gap-4 pt-6 border-t border-gray-200">
+                <button type="submit" class="px-6 py-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium shadow-md transition transform active:scale-95 flex items-center gap-2">
+                    <i class="fa-solid fa-check"></i> Confirm Cancellation
+                </button>
+            </div>
+
+        </form>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. CONFIGURATION ---
+        const API_CONFIG = {
+            // Replace with your actual Camunda Tasklist API endpoint or Middleware Proxy
+            // Example: "https://your-cluster.camunda.io/tasklist/v1" or "/api/tasks"
+            baseUrl: "/api/tasks", 
+        };
+
+        // Global store for the original variables
+        let currentVariables = {};
+        let currentTaskId = null;
+
+        // --- 2. PRODUCTION: API RETRIEVAL LOGIC ---
+        
+        /**
+         * Helper to get Task ID from URL parameters
+         * Usage: form.html?taskId=123-abc
+         */
+        function getTaskIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('taskId');
+        }
+
+        /**
+         * Fetches variables from Camunda Tasklist API
+         * @param {string} taskId 
+         */
+        async function fetchCamundaVariables(taskId) {
+            try {
+                console.log(`[Prod] Fetching variables for Task ID: ${taskId}`);
+                
+                // Example Fetch Call - Adapt to your specific API signature
+                // Common Camunda 8 pattern is POST /variables/search or GET /variables
+                const response = await fetch(`${API_CONFIG.baseUrl}/${taskId}/variables`, {
+                    method: 'GET', 
+                    headers: {
+                        'Content-Type': 'application/json',
+                        // 'Authorization': 'Bearer ' + myAuthToken // TODO: Add Auth logic
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const variables = await response.json();
+                console.log("[Prod] Variables received:", variables);
+                return variables;
+
+            } catch (error) {
+                console.error("[Prod] Failed to fetch variables from API:", error);
+                alert("Error: Could not retrieve task data. Falling back to Mock Data for demo.");
+                return null;
+            }
+        }
+
+        // --- 3. DEVELOPMENT: MOCK DATA ---
+        // Fallback data for local development or if API fails
+        const mockVariables = {
+            appointmentId: "123e4567-e89b-12d3-a456-426614174000",
+            appointmentStatus: "Scheduled",
+            practiceId: "b8b12e0c-7cd2-48d9-b230-97a7eab76c77",
+            patientProfileId: "123e4567-e89b-12d3-a456-426614174001",
+            providerRole: "Dentist",
+            bookingSource: "Phone",
+            timeSlot: {
+                startDateTime: "2025-03-18T10:30:00",
+                duration: "30"
+            },
+            appointmentType: "ComprehensiveExam",
+            patientTone: "Open", // Initial value
+            conversationNotes: "Patient requested a morning slot. Seemed slightly anxious.",
+            rescheduleInformation: {
+                rescheduleSide: "Patient",
+                rescheduleReason: "Work conflict arose unexpectedly."
+            }
+        };
+
+        // --- 4. INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentTaskId = getTaskIdFromUrl();
+
+            if (currentTaskId) {
+                // Production Path: Task ID detected
+                const fetchedData = await fetchCamundaVariables(currentTaskId);
+                
+                if (fetchedData) {
+                    loadForm(fetchedData);
+                } else {
+                    // Fetch failed, use mock
+                    loadForm(mockVariables);
+                }
+            } else {
+                // Development Path: No Task ID
+                console.log("[Dev] No Task ID found in URL. Loading Mock Data.");
+                loadForm(mockVariables);
+            }
+        });
+
+        // --- 5. POPULATION LOGIC ---
+        function loadForm(data) {
+            currentVariables = data; // Store source for submission
+
+            // Populate Simple Fields
+            setVal('appointmentId', data.appointmentId);
+            setVal('practiceId', data.practiceId);
+            setVal('patientProfileId', data.patientProfileId);
+            
+            setVal('appointmentStatus', data.appointmentStatus);
+            setVal('appointmentType', data.appointmentType);
+            setVal('providerRole', data.providerRole);
+            setVal('bookingSource', data.bookingSource);
+
+            // Populate Nested Objects (TimeSlot)
+            if (data.timeSlot) {
+                const rawDate = data.timeSlot.startDateTime;
+                const formattedDate = new Date(rawDate).toLocaleString('en-US', { 
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', 
+                    hour: '2-digit', minute: '2-digit' 
+                });
+                
+                setVal('startDateTime', formattedDate || rawDate);
+                setVal('duration', data.timeSlot.duration);
+            }
+
+            // Populate Nested Objects (Reschedule Info)
+            if (data.rescheduleInformation && data.rescheduleInformation.rescheduleReason) {
+                document.getElementById('rescheduleSection').classList.remove('hidden');
+                setVal('rescheduleSide', data.rescheduleInformation.rescheduleSide);
+                setVal('rescheduleReason', data.rescheduleInformation.rescheduleReason);
+            }
+
+            // Populate Editable Fields
+            setVal('patientTone', data.patientTone);
+            setVal('conversationNotes', data.conversationNotes);
+        }
+
+        // Helper to safely set values
+        function setVal(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.value = value || '';
+        }
+
+        // --- 6. SUBMISSION LOGIC ---
+        async function handleSubmit(event) {
+            event.preventDefault();
+
+            // Gather inputs
+            const updatedTone = document.getElementById('patientTone').value;
+            const updatedNotes = document.getElementById('conversationNotes').value;
+            const cancelReason = document.getElementById('cancellationReason').value;
+
+            // Construct the final payload based on requirements
+            const payload = {
+                ...currentVariables, // Keep existing structure
+                
+                // Update the editable fields
+                patientTone: updatedTone,
+                conversationNotes: updatedNotes,
+                
+                // Add the new Cancellation Object
+                cancellationInformation: {
+                    cancellationReason: cancelReason
+                }
+            };
+
+            console.log("Preparing Payload:", payload);
+
+            // Production Submission Example
+            if (currentTaskId) {
+                try {
+                    // Example API call to complete the task
+                    // const response = await fetch(`${API_CONFIG.baseUrl}/${currentTaskId}/complete`, {
+                    //     method: 'POST',
+                    //     headers: { 'Content-Type': 'application/json' },
+                    //     body: JSON.stringify({ variables: payload })
+                    // });
+                    
+                    // if(response.ok) { window.close(); }
+                    
+                    alert(`PROD MODE: Payload prepared for Task ID ${currentTaskId}.\nCheck console for JSON.`);
+                } catch (e) {
+                    alert("Error completing task.");
+                }
+            } else {
+                alert("DEV MODE: Form Submitted Successfully!\n\nCheck the browser console (F12) to see the full JSON payload.");
+            }
+        }
+    </script>
+</body>
+</html>
