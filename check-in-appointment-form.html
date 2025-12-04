@@ -16,6 +16,7 @@
             color: #4b5563; /* gray-600 */
             border-color: #e5e7eb; /* gray-200 */
             cursor: not-allowed;
+            font-family: monospace; /* Monospace for IDs */
         }
         
         /* Smooth fade in */
@@ -47,10 +48,26 @@
         <!-- Form Container -->
         <form id="checkInForm" class="p-8 space-y-8" onsubmit="handleSubmit(event)">
             
-            <!-- Hidden Fields for IDs -->
-            <input type="hidden" id="appointmentId">
-            <input type="hidden" id="practiceId">
-            <input type="hidden" id="patientProfileId">
+            <!-- Section 0: System Context (IDs Visible for Validation) -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <h2 class="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-database"></i> System Context
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Appointment ID</label>
+                        <input type="text" id="appointmentId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Practice ID</label>
+                        <input type="text" id="practiceId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Patient Profile ID</label>
+                        <input type="text" id="patientProfileId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                </div>
+            </div>
 
             <!-- Section 1: Appointment Details (Read Only) -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -94,7 +111,7 @@
                         </div>
                         <div>
                             <label class="block text-xs text-gray-500 mb-1">Duration (minutes)</label>
-                            <input type="text" id="duration" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
+                            <input type="number" id="duration" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
                         </div>
                     </div>
                 </div>
@@ -224,7 +241,6 @@
         }
 
         // --- 4. DEVELOPMENT: MOCK DATA ---
-        // Simulates a Scheduled appointment ready for check-in
         const mockVariables = {
             appointmentId: "123e4567-e89b-12d3-a456-426614174000",
             appointmentStatus: "Scheduled",
@@ -279,12 +295,11 @@
                     weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', 
                     hour: '2-digit', minute: '2-digit' 
                 });
-                
                 setVal('startDateTime', formattedDate || rawDate);
                 setVal('duration', data.timeSlot.duration ? data.timeSlot.duration + " mins" : "");
             }
 
-            // Reschedule Info (Only show if exists)
+            // Reschedule Info
             if (data.rescheduleInformation && data.rescheduleInformation.rescheduleReason) {
                 document.getElementById('rescheduleSection').classList.remove('hidden');
                 setVal('rescheduleSide', data.rescheduleInformation.rescheduleSide);
@@ -316,12 +331,8 @@
             // Construct Payload
             const payload = {
                 ...currentVariables,
-                
-                // Update basic mutable fields
                 patientTone: updatedTone,
                 conversationNotes: updatedNotes,
-                
-                // Add Arrival Info
                 arrivalInformation: {
                     checkInTimestamp: checkInTimestamp,
                     arrivalNotes: arrivalNotes

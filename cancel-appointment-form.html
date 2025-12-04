@@ -16,6 +16,7 @@
             color: #4b5563; /* gray-600 */
             border-color: #e5e7eb; /* gray-200 */
             cursor: not-allowed;
+            font-family: monospace; /* Monospace for IDs */
         }
         
         /* Smooth fade in */
@@ -47,10 +48,26 @@
         <!-- Form Container -->
         <form id="cancelForm" class="p-8 space-y-8" onsubmit="handleSubmit(event)">
             
-            <!-- Hidden Fields for IDs to ensure they are passed back -->
-            <input type="hidden" id="appointmentId">
-            <input type="hidden" id="practiceId">
-            <input type="hidden" id="patientProfileId">
+            <!-- Section 0: System Context (IDs Visible for Validation) -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <h2 class="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-database"></i> System Context
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Appointment ID</label>
+                        <input type="text" id="appointmentId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Practice ID</label>
+                        <input type="text" id="practiceId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Patient Profile ID</label>
+                        <input type="text" id="patientProfileId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                </div>
+            </div>
 
             <!-- Section 1: Appointment Details (Read Only) -->
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -94,7 +111,7 @@
                         </div>
                         <div>
                             <label class="block text-xs text-gray-500 mb-1">Duration (minutes)</label>
-                            <input type="text" id="duration" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
+                            <input type="number" id="duration" class="w-full bg-transparent font-mono text-sm text-gray-700" readonly>
                         </div>
                     </div>
                 </div>
@@ -133,7 +150,6 @@
                     <label for="patientTone" class="block text-sm font-semibold text-gray-700 mb-1">Patient Tone <span class="text-green-600">*</span></label>
                     <select id="patientTone" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition bg-white">
                         <option value="" disabled selected>Select Tone...</option>
-                        <!-- Options based on Domain Model Enum -->
                         <option value="Open">Open</option>
                         <option value="Happy">Happy</option>
                         <option value="Conservative">Conservative</option>
@@ -175,61 +191,34 @@
     <script>
         // --- 1. CONFIGURATION ---
         const API_CONFIG = {
-            // Replace with your actual Camunda Tasklist API endpoint or Middleware Proxy
-            // Example: "https://your-cluster.camunda.io/tasklist/v1" or "/api/tasks"
             baseUrl: "/api/tasks", 
         };
 
-        // Global store for the original variables
         let currentVariables = {};
         let currentTaskId = null;
 
-        // --- 2. PRODUCTION: API RETRIEVAL LOGIC ---
-        
-        /**
-         * Helper to get Task ID from URL parameters
-         * Usage: form.html?taskId=123-abc
-         */
+        // --- 2. URL & API HELPERS ---
         function getTaskIdFromUrl() {
             const params = new URLSearchParams(window.location.search);
             return params.get('taskId');
         }
 
-        /**
-         * Fetches variables from Camunda Tasklist API
-         * @param {string} taskId 
-         */
         async function fetchCamundaVariables(taskId) {
             try {
                 console.log(`[Prod] Fetching variables for Task ID: ${taskId}`);
-                
-                // Example Fetch Call - Adapt to your specific API signature
-                // Common Camunda 8 pattern is POST /variables/search or GET /variables
                 const response = await fetch(`${API_CONFIG.baseUrl}/${taskId}/variables`, {
                     method: 'GET', 
-                    headers: {
-                        'Content-Type': 'application/json',
-                        // 'Authorization': 'Bearer ' + myAuthToken // TODO: Add Auth logic
-                    }
+                    headers: { 'Content-Type': 'application/json' }
                 });
-
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-
-                const variables = await response.json();
-                console.log("[Prod] Variables received:", variables);
-                return variables;
-
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return await response.json();
             } catch (error) {
-                console.error("[Prod] Failed to fetch variables from API:", error);
-                alert("Error: Could not retrieve task data. Falling back to Mock Data for demo.");
+                console.error("[Prod] Failed to fetch variables:", error);
                 return null;
             }
         }
 
         // --- 3. DEVELOPMENT: MOCK DATA ---
-        // Fallback data for local development or if API fails
         const mockVariables = {
             appointmentId: "123e4567-e89b-12d3-a456-426614174000",
             appointmentStatus: "Scheduled",
@@ -242,7 +231,7 @@
                 duration: "30"
             },
             appointmentType: "ComprehensiveExam",
-            patientTone: "Open", // Initial value
+            patientTone: "Open",
             conversationNotes: "Patient requested a morning slot. Seemed slightly anxious.",
             rescheduleInformation: {
                 rescheduleSide: "Patient",
@@ -255,27 +244,19 @@
             currentTaskId = getTaskIdFromUrl();
 
             if (currentTaskId) {
-                // Production Path: Task ID detected
                 const fetchedData = await fetchCamundaVariables(currentTaskId);
-                
-                if (fetchedData) {
-                    loadForm(fetchedData);
-                } else {
-                    // Fetch failed, use mock
-                    loadForm(mockVariables);
-                }
+                loadForm(fetchedData ? fetchedData : mockVariables);
             } else {
-                // Development Path: No Task ID
-                console.log("[Dev] No Task ID found in URL. Loading Mock Data.");
+                console.log("[Dev] No Task ID found. Loading Mock Data.");
                 loadForm(mockVariables);
             }
         });
 
         // --- 5. POPULATION LOGIC ---
         function loadForm(data) {
-            currentVariables = data; // Store source for submission
+            currentVariables = data; 
 
-            // Populate Simple Fields
+            // Simple Fields (Now Visible)
             setVal('appointmentId', data.appointmentId);
             setVal('practiceId', data.practiceId);
             setVal('patientProfileId', data.patientProfileId);
@@ -285,31 +266,29 @@
             setVal('providerRole', data.providerRole);
             setVal('bookingSource', data.bookingSource);
 
-            // Populate Nested Objects (TimeSlot)
+            // TimeSlot
             if (data.timeSlot) {
                 const rawDate = data.timeSlot.startDateTime;
                 const formattedDate = new Date(rawDate).toLocaleString('en-US', { 
                     weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', 
                     hour: '2-digit', minute: '2-digit' 
                 });
-                
                 setVal('startDateTime', formattedDate || rawDate);
                 setVal('duration', data.timeSlot.duration);
             }
 
-            // Populate Nested Objects (Reschedule Info)
+            // Reschedule Info
             if (data.rescheduleInformation && data.rescheduleInformation.rescheduleReason) {
                 document.getElementById('rescheduleSection').classList.remove('hidden');
                 setVal('rescheduleSide', data.rescheduleInformation.rescheduleSide);
                 setVal('rescheduleReason', data.rescheduleInformation.rescheduleReason);
             }
 
-            // Populate Editable Fields
+            // Editable Fields
             setVal('patientTone', data.patientTone);
             setVal('conversationNotes', data.conversationNotes);
         }
 
-        // Helper to safely set values
         function setVal(id, value) {
             const el = document.getElementById(id);
             if (el) el.value = value || '';
@@ -324,15 +303,11 @@
             const updatedNotes = document.getElementById('conversationNotes').value;
             const cancelReason = document.getElementById('cancellationReason').value;
 
-            // Construct the final payload based on requirements
+            // Construct Payload
             const payload = {
-                ...currentVariables, // Keep existing structure
-                
-                // Update the editable fields
+                ...currentVariables,
                 patientTone: updatedTone,
                 conversationNotes: updatedNotes,
-                
-                // Add the new Cancellation Object
                 cancellationInformation: {
                     cancellationReason: cancelReason
                 }
@@ -340,18 +315,10 @@
 
             console.log("Preparing Payload:", payload);
 
-            // Production Submission Example
             if (currentTaskId) {
                 try {
-                    // Example API call to complete the task
-                    // const response = await fetch(`${API_CONFIG.baseUrl}/${currentTaskId}/complete`, {
-                    //     method: 'POST',
-                    //     headers: { 'Content-Type': 'application/json' },
-                    //     body: JSON.stringify({ variables: payload })
-                    // });
-                    
-                    // if(response.ok) { window.close(); }
-                    
+                    // Production: POST to API
+                    // const response = await fetch(`${API_CONFIG.baseUrl}/${currentTaskId}/complete`, { ... });
                     alert(`PROD MODE: Payload prepared for Task ID ${currentTaskId}.\nCheck console for JSON.`);
                 } catch (e) {
                     alert("Error completing task.");

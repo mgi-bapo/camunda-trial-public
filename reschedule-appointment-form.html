@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reschedule Appointment - Camunda Task</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* Readonly field styling */
+        .readonly-field {
+            background-color: #f9fafb; /* gray-50 */
+            color: #4b5563; /* gray-600 */
+            border-color: #e5e7eb; /* gray-200 */
+            cursor: not-allowed;
+            font-family: monospace; /* Monospace for IDs */
+        }
+        
+        /* Smooth fade in */
+        body {
+            animation: fadeIn 0.5s ease-in-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen py-10 px-4 font-sans text-slate-800">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+        
+        <!-- Header: Amber Theme for "Change/Reschedule" -->
+        <div class="bg-amber-500 px-8 py-6 text-white flex justify-between items-center">
+            <div>
+                <h1 class="text-2xl font-bold">Reschedule Appointment</h1>
+                <p class="text-amber-50 text-sm mt-1">Update appointment time and record the reason for change.</p>
+            </div>
+            <div class="text-4xl opacity-20">
+                <i class="fa-solid fa-calendar-days"></i>
+            </div>
+        </div>
+
+        <!-- Form Container -->
+        <form id="rescheduleForm" class="p-8 space-y-8" onsubmit="handleSubmit(event)">
+            
+            <!-- Section 1: System Context (IDs Visible for Validation) -->
+            <div class="bg-slate-50 p-4 rounded-lg border border-slate-200">
+                <h2 class="text-sm font-semibold text-gray-600 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-database"></i> System Context
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Appointment ID</label>
+                        <input type="text" id="appointmentId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Practice ID</label>
+                        <input type="text" id="practiceId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                    <div>
+                        <label class="block text-xs text-gray-500 mb-1 uppercase tracking-wide">Patient Profile ID</label>
+                        <input type="text" id="patientProfileId" class="w-full px-3 py-2 border rounded-md readonly-field text-xs" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Static Appointment Details (Read Only) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2 border-b border-gray-200 pb-2 mb-2">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-info-circle text-gray-400"></i> Appointment Info
+                    </h2>
+                </div>
+
+                <!-- Provider Role -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Provider Role</label>
+                    <input type="text" id="providerRole" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+
+                <!-- Appointment Type -->
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Appointment Type</label>
+                    <input type="text" id="appointmentType" class="w-full px-4 py-2 border rounded-md readonly-field" readonly>
+                </div>
+            </div>
+
+            <!-- Section 3: Time Slot Change (Comparison) -->
+            <div class="bg-slate-50 p-6 rounded-lg border border-slate-200 relative">
+                <h2 class="text-lg font-semibold text-slate-700 flex items-center gap-2 mb-4">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-500"></i> Update Time Slot
+                </h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                    
+                    <!-- Left: Current (Old) Slot -->
+                    <div class="opacity-70 grayscale-[50%]">
+                        <span class="inline-block px-2 py-1 bg-gray-200 text-gray-600 text-xs font-bold rounded mb-2">CURRENT</span>
+                        <div>
+                            <label class="block text-xs text-gray-500 mb-1">Start Date/Time</label>
+                            <input type="text" id="currentStartDateTime" class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-500 text-sm" readonly>
+                        </div>
+                        <div class="mt-3">
+                            <label class="block text-xs text-gray-500 mb-1">Duration</label>
+                            <input type="text" id="currentDuration" class="w-full px-3 py-2 border border-gray-300 rounded-md bg-gray-100 text-gray-500 text-sm" readonly>
+                        </div>
+                    </div>
+
+                    <!-- Right: New Slot -->
+                    <div class="relative">
+                        <!-- Arrow Icon in middle (absolute for desktop) -->
+                        <div class="hidden md:block absolute -left-6 top-1/2 -translate-y-1/2 text-slate-300 text-xl">
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+
+                        <span class="inline-block px-2 py-1 bg-amber-100 text-amber-700 text-xs font-bold rounded mb-2">NEW REQUESTED</span>
+                        
+                        <div>
+                            <label for="newStartDateTime" class="block text-sm font-semibold text-amber-900 mb-1">New Date & Time <span class="text-red-500">*</span></label>
+                            <input type="datetime-local" id="newStartDateTime" required class="w-full px-4 py-2 border border-amber-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-white text-gray-700 shadow-sm">
+                        </div>
+                        <div class="mt-3">
+                            <label for="newDuration" class="block text-sm font-semibold text-amber-900 mb-1">New Duration (Min) <span class="text-red-500">*</span></label>
+                            <input type="number" id="newDuration" min="15" step="15" required class="w-full px-4 py-2 border border-amber-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-white text-gray-700 shadow-sm">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 4: Reschedule Reason (Required for Domain Model) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div class="md:col-span-2 border-b border-gray-200 pb-2 mb-2 mt-2">
+                    <h2 class="text-lg font-semibold text-gray-700 flex items-center gap-2">
+                        <i class="fa-solid fa-comment-dots text-amber-500"></i> Reason for Change
+                    </h2>
+                </div>
+
+                <!-- Who Requested? -->
+                <div>
+                    <label for="rescheduleSide" class="block text-sm font-semibold text-gray-700 mb-1">Requested By <span class="text-red-500">*</span></label>
+                    <select id="rescheduleSide" required class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-white">
+                        <option value="" disabled selected>Select Side...</option>
+                        <option value="Patient">Patient</option>
+                        <option value="Practice">Practice</option>
+                    </select>
+                </div>
+
+                <!-- Reason Text -->
+                <div class="md:col-span-2">
+                    <label for="rescheduleReason" class="block text-sm font-semibold text-gray-700 mb-1">Reschedule Reason <span class="text-red-500">*</span></label>
+                    <textarea id="rescheduleReason" required rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition placeholder-gray-400" placeholder="e.g. Work conflict, Doctor unavailable..."></textarea>
+                </div>
+            </div>
+
+            <!-- Section 5: Patient Context (Editable) -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 p-4 rounded-lg">
+                <div class="md:col-span-2">
+                    <h2 class="text-sm font-semibold text-gray-600 mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-user-pen"></i> Patient Context Update
+                    </h2>
+                </div>
+
+                <!-- Patient Tone -->
+                <div>
+                    <label for="patientTone" class="block text-sm font-semibold text-gray-700 mb-1">Patient Tone</label>
+                    <select id="patientTone" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition bg-white">
+                        <option value="" disabled selected>Select Tone...</option>
+                        <option value="Open">Open</option>
+                        <option value="Happy">Happy</option>
+                        <option value="Conservative">Conservative</option>
+                        <option value="Bored">Bored</option>
+                    </select>
+                </div>
+
+                <!-- Conversation Notes -->
+                <div class="md:col-span-2">
+                    <label for="conversationNotes" class="block text-sm font-semibold text-gray-700 mb-1">Conversation Notes</label>
+                    <textarea id="conversationNotes" rows="2" class="w-full px-4 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition placeholder-gray-400" placeholder="Add details about the conversation..."></textarea>
+                </div>
+            </div>
+
+            <!-- Actions -->
+            <div class="flex items-center justify-end gap-4 pt-6 border-t border-gray-200">
+                <button type="submit" class="px-6 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold shadow-md transition transform active:scale-95 flex items-center gap-2">
+                    <i class="fa-solid fa-check"></i> Confirm Reschedule
+                </button>
+            </div>
+
+        </form>
+    </div>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // --- 1. CONFIGURATION ---
+        const API_CONFIG = {
+            baseUrl: "/api/tasks", 
+        };
+
+        let currentVariables = {};
+        let currentTaskId = null;
+
+        // --- 2. URL & API HELPERS ---
+        function getTaskIdFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            return params.get('taskId');
+        }
+
+        async function fetchCamundaVariables(taskId) {
+            try {
+                console.log(`[Prod] Fetching variables for Task ID: ${taskId}`);
+                const response = await fetch(`${API_CONFIG.baseUrl}/${taskId}/variables`, {
+                    method: 'GET', 
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+                return await response.json();
+            } catch (error) {
+                console.error("[Prod] Failed to fetch variables:", error);
+                return null;
+            }
+        }
+
+        // --- 3. DEVELOPMENT: MOCK DATA ---
+        const mockVariables = {
+            appointmentId: "123e4567-e89b-12d3-a456-426614174000",
+            practiceId: "b8b12e0c-7cd2-48d9-b230-97a7eab76c77",
+            patientProfileId: "123e4567-e89b-12d3-a456-426614174001",
+            providerRole: "Dentist",
+            appointmentType: "ComprehensiveExam",
+            timeSlot: {
+                startDateTime: "2025-03-18T10:30:00",
+                duration: "30"
+            },
+            patientTone: "Conservative", 
+            conversationNotes: "Initial booking notes."
+        };
+
+        // --- 4. INITIALIZATION ---
+        document.addEventListener('DOMContentLoaded', async () => {
+            currentTaskId = getTaskIdFromUrl();
+
+            if (currentTaskId) {
+                const fetchedData = await fetchCamundaVariables(currentTaskId);
+                loadForm(fetchedData ? fetchedData : mockVariables);
+            } else {
+                console.log("[Dev] No Task ID found. Loading Mock Data.");
+                loadForm(mockVariables);
+            }
+        });
+
+        // --- 5. POPULATION LOGIC ---
+        function loadForm(data) {
+            currentVariables = data; 
+            
+            // Populating IDs
+            setVal('appointmentId', data.appointmentId);
+            setVal('practiceId', data.practiceId);
+            setVal('patientProfileId', data.patientProfileId);
+
+            // Read Only Info
+            setVal('providerRole', data.providerRole);
+            setVal('appointmentType', data.appointmentType);
+
+            // Current Time Slot (Display Format)
+            if (data.timeSlot) {
+                const rawDate = data.timeSlot.startDateTime;
+                // Nice formatting for display
+                const displayDate = new Date(rawDate).toLocaleString('en-US', { 
+                    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric', 
+                    hour: '2-digit', minute: '2-digit' 
+                });
+                setVal('currentStartDateTime', displayDate);
+                setVal('currentDuration', data.timeSlot.duration + " min");
+
+                // Pre-fill NEW slot with OLD slot values for convenience
+                // Convert to datetime-local format: YYYY-MM-DDTHH:mm
+                const isoLocal = new Date(rawDate).toISOString().slice(0, 16);
+                setVal('newStartDateTime', isoLocal);
+                setVal('newDuration', data.timeSlot.duration);
+            }
+
+            // Editable Context
+            setVal('patientTone', data.patientTone);
+            setVal('conversationNotes', data.conversationNotes);
+        }
+
+        function setVal(id, value) {
+            const el = document.getElementById(id);
+            if (el) el.value = value || '';
+        }
+
+        // --- 6. SUBMISSION LOGIC ---
+        async function handleSubmit(event) {
+            event.preventDefault();
+
+            // 1. Gather Basic Inputs
+            const rescheduleSide = document.getElementById('rescheduleSide').value;
+            const rescheduleReason = document.getElementById('rescheduleReason').value;
+            
+            const updatedTone = document.getElementById('patientTone').value;
+            const updatedNotes = document.getElementById('conversationNotes').value;
+
+            // 2. Gather New Time Slot
+            const rawNewStart = document.getElementById('newStartDateTime').value;
+            const newDuration = document.getElementById('newDuration').value;
+            const newStartDateTimeISO = new Date(rawNewStart).toISOString();
+
+            // 3. Generate Timestamp
+            const rescheduledAt = new Date().toISOString();
+
+            // 4. Construct Payload
+            const payload = {
+                ...currentVariables, // Keep existing structure/IDs
+
+                // OVERWRITE the TimeSlot with new values
+                timeSlot: {
+                    startDateTime: newStartDateTimeISO,
+                    duration: newDuration
+                },
+
+                // ADD the Reschedule Information Object
+                rescheduleInformation: {
+                    rescheduleSide: rescheduleSide,
+                    rescheduleReason: rescheduleReason,
+                    rescheduledAt: rescheduledAt
+                },
+
+                // Update Context
+                patientTone: updatedTone,
+                conversationNotes: updatedNotes
+            };
+
+            console.log("Preparing Payload for Reschedule:", payload);
+
+            // 5. Submit
+            if (currentTaskId) {
+                try {
+                    // Production: POST to API
+                    // const response = await fetch(`${API_CONFIG.baseUrl}/${currentTaskId}/complete`, { 
+                    //    method: 'POST',
+                    //    body: JSON.stringify({ variables: payload }) 
+                    // });
+                    alert(`PROD MODE: Reschedule Payload prepared for Task ID ${currentTaskId}.\nCheck console for JSON.`);
+                } catch (e) {
+                    alert("Error completing task.");
+                }
+            } else {
+                alert("DEV MODE: Reschedule Submitted!\n\nCheck console for the structured payload.");
+            }
+        }
+    </script>
+</body>
+</html>
